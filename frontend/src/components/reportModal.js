@@ -31,31 +31,12 @@ const ReportModal = ({ open, onClose, onReport }) => {
   const [additionalInfo, setAdditionalInfo] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (reason) {
 
-      try {
-        const response = await fetch("http://localhost:5000/api/feeds/1/report", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            feedId: 1,
-            uderId: 1,
-          }),
-        });
-  
-        onReport(reason, additionalInfo);
-        setSubmitted(true);
-  
-  
-      } catch (error) {
-        alert("Something went wrong. Please try again.");
-      }
-      setTimeout(() => {
-        handleClose();
-      }, 2000);
+      onReport(reason, additionalInfo);
+      setSubmitted(true);
+
     }
   };
 

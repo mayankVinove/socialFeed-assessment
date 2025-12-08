@@ -4,7 +4,6 @@ import {
   CardHeader,
   CardContent,
   CardActions,
-  Avatar,
   IconButton,
   Typography,
   Box,
@@ -23,9 +22,6 @@ import {
   ChatBubbleOutline,
   Share,
   Flag,
-  Delete,
-  BookmarkBorder,
-  Link as LinkIcon,
 } from '@mui/icons-material';
 import { formatDistanceToNow } from 'date-fns';
 import ImageGrid from './imageGrid';
@@ -36,58 +32,53 @@ const FeedCard = ({
   feed,
   currentUser,
   onToggleLike,
-  onDeleteFeed,
   onAddComment,
-  onDeleteComment,
+  handleReportAPi
 }) => {
   const [anchorEl, setAnchorEl] = useState(null);
   const [showComments, setShowComments] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  let user = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')) : null
 
-  const isOwnFeed = feed.userId === currentUser.id;
+  // Safety checks
+  if (!feed) return null;
+
+  const isOwnFeed = feed?.postedBy?.id === user?.id;
+  const comments = feed?.comments || [];
+  const likes = feed?.likes || 0;
+  const images = feed?.images || [];
 
   const handleMenuOpen = (event) => setAnchorEl(event.currentTarget);
   const handleMenuClose = () => setAnchorEl(null);
 
-  const handleDelete = () => {
-    onDeleteFeed(feed.id);
-    handleMenuClose();
-  };
-
   const handleReport = async () => {
-
     handleMenuClose();
     setReportModalOpen(true);
-
   };
 
   const handleReportSubmit = (reason, additionalInfo) => {
-    console.log(`Feed ${feed.id} reported: ${reason}`, additionalInfo);
-    // In real app, send to backend
-  };
+    console.log(`Feed ${feed?.id} reported: ${reason}`, additionalInfo);
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(`${window.location.origin}/feed/${feed.id}`);
-    handleMenuClose();
+    handleReportAPi(feed?.id, reason, additionalInfo);
   };
 
   const renderContent = () => {
-    const textContent = feed.text && (
+    const textContent = feed?.content && (
       <Typography
         variant="body1"
-        sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', px: 2, pb: feed.images?.length > 0 ? 2 : 0 }}
+        sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', px: 2, pb: images.length > 0 ? 2 : 0 }}
       >
-        {feed.text}
+        {feed?.content}
       </Typography>
     );
 
-    const imageContent = feed.images?.length > 0 && (
-      <Box sx={{ px: 0 }}>
-        <ImageGrid images={feed.images} />
+    const imageContent = images.length > 0 && (
+      <Box sx={{ px: 6 }}>
+        <ImageGrid images={images} />
       </Box>
     );
 
-    if (feed.textPosition === 'below') {
+    if (feed?.textPosition === 'below') {
       return (
         <>
           {imageContent}
@@ -109,19 +100,22 @@ const FeedCard = ({
       <Card sx={{ mb: 2, borderRadius: 3, boxShadow: '0 1px 2px rgba(0,0,0,0.1)' }}>
         {/* Header */}
         <CardHeader
-          action={
+          action={!isOwnFeed &&
             <IconButton onClick={handleMenuOpen}>
               <MoreHoriz />
             </IconButton>
           }
           title={
             <Typography variant="subtitle1" fontWeight={600}>
-              {feed.userName}
+              {feed?.postedBy?.fullName || feed?.user?.fullName || 'Unknown User'}
             </Typography>
           }
           subheader={
             <Typography variant="caption" color="text.secondary">
-              {formatDistanceToNow(new Date(feed.createdAt), { addSuffix: true })}
+              {feed?.createdAt 
+                ? formatDistanceToNow(new Date(feed.createdAt), { addSuffix: true })
+                : 'Unknown time'
+              }
             </Typography>
           }
           sx={{ pb: 1 }}
@@ -131,7 +125,7 @@ const FeedCard = ({
         <CardContent sx={{ pt: 0, px: 0, pb: 1 }}>{renderContent()}</CardContent>
 
         {/* Likes & Comments Count */}
-        {(feed.likes > 0 || feed.comments.length > 0) && (
+        {(likes > 0 || comments.length > 0) && (
           <Box
             sx={{
               display: 'flex',
@@ -141,7 +135,7 @@ const FeedCard = ({
               borderTop: '1px solid #e0e0e0',
             }}
           >
-            {feed.likes > 0 && (
+            {likes > 0 && (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Box
                   sx={{
@@ -157,34 +151,32 @@ const FeedCard = ({
                   <ThumbUp sx={{ fontSize: 10, color: '#fff' }} />
                 </Box>
                 <Typography variant="body2" color="text.secondary">
-                  99
+                  {likes}
                 </Typography>
               </Box>
             )}
-            {feed.comments.length > 0 && (
+            {comments.length > 0 && (
               <Typography
                 variant="body2"
                 color="text.secondary"
                 sx={{ cursor: 'pointer', '&:hover': { textDecoration: 'underline' } }}
                 onClick={() => setShowComments(!showComments)}
               >
-                {feed.comments.length} comment{feed.comments.length !== 1 ? 's' : ''}
+                {comments.length} comment{comments.length !== 1 ? 's' : ''}
               </Typography>
             )}
           </Box>
         )}
 
-        {/* Actions */}
         <CardActions sx={{ borderTop: '1px solid #e0e0e0', px: 1, py: 0.5 }}>
           <Button
             fullWidth
-            startIcon={<ThumbUpOutlined />}
-            onClick={() => onToggleLike(feed.id)}
+            startIcon={feed?.isLiked ? <ThumbUp /> : <ThumbUpOutlined />}
+            onClick={() => onToggleLike(feed?.id)}
             sx={{
-              color: '#65676b',
+              color: feed?.isLiked ? '#1877f2' : '#65676b',
               textTransform: 'none',
               fontWeight: 600,
-              cursor: 'not-allowed',
               py: 1,
               '&:hover': { backgroundColor: '#f0f2f5' },
             }}
@@ -226,11 +218,10 @@ const FeedCard = ({
           <Box sx={{ px: 2, pb: 2 }}>
             <Divider sx={{ mb: 2 }} />
             <CommentSection
-              feedId={feed.id}
-              comments={feed.comments}
-              currentUser={currentUser}
+              feedId={feed?.id}
+              comments={comments}
+              currentUser={user}
               onAddComment={onAddComment}
-              onDeleteComment={onDeleteComment}
             />
           </Box>
         </Collapse>
@@ -242,13 +233,10 @@ const FeedCard = ({
           onClose={handleMenuClose}
           PaperProps={{ sx: { borderRadius: 2, minWidth: 200, mt: 1 } }}
         >
-
-          {(
-            <MenuItem onClick={handleReport}>
-              <ListItemIcon><Flag fontSize="small" color="error" /></ListItemIcon>
-              <ListItemText sx={{ color: 'error.main' }}>Report post</ListItemText>
-            </MenuItem>
-          )}
+          <MenuItem onClick={handleReport}>
+            <ListItemIcon><Flag fontSize="small" color="error" /></ListItemIcon>
+            <ListItemText sx={{ color: 'error.main' }}>Report post</ListItemText>
+          </MenuItem>
         </Menu>
       </Card>
 

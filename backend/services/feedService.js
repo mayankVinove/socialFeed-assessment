@@ -1,3 +1,4 @@
+// services/feedService.js
 const Feed = require('../models/Feed');
 const User = require('../models/User');
 const Comment = require('../models/Comment');
@@ -11,12 +12,11 @@ class FeedService {
     try {
       const feed = await Feed.create({
         userId,
-        content,
-        images,
-        textPosition
+        content: content || null,
+        images: images || [],
+        textPosition: textPosition || 'above'
       });
 
-      // Fetch with user info
       const feedWithUser = await Feed.findByPk(feed.id, {
         include: [
           {
@@ -35,19 +35,16 @@ class FeedService {
     }
   }
 
-  // ==================== GET ALL FEEDS (with comments included) ====================
+  // ==================== GET ALL FEEDS ====================
   async getFeeds(page = 1, limit = 10) {
     try {
       const cacheKey = `feeds:page:${page}:limit:${limit}`;
 
-      // Try Redis cache first
       const cachedData = await redis.get(cacheKey);
       if (cachedData) {
         console.log('✅ Cache HIT');
         return { ...JSON.parse(cachedData), cached: true };
       }
-
-      console.log('❌ Cache MISS');
 
       const offset = (page - 1) * limit;
 
@@ -62,16 +59,15 @@ class FeedService {
           {
             model: Comment,
             as: 'comments',
-            separate: true,
-            limit: 5, // First 5 comments only in list view
-            order: [['createdAt', 'DESC']],
             include: [
               {
                 model: User,
                 as: 'user',
-                attributes: ['id', 'username', 'avatar']
+                attributes: ['id', 'username', 'avatar', 'fullName']
               }
-            ]
+            ],
+            order: [[['createdAt', 'ASC']],
+            [{ model: Comment, as: 'comments' }, 'createdAt', 'ASC']]
           }
         ],
         order: [['createdAt', 'DESC']],
@@ -79,26 +75,44 @@ class FeedService {
         offset
       });
 
-      // Add comment count to each feed
-      const feedsWithCount = await Promise.all(
-        rows.map(async (feed) => {
-          const commentCount = await Comment.count({
-            where: { feedId: feed.id }
-          });
-          const feedData = feed.toJSON();
-          feedData.commentCount = commentCount;
-          return feedData;
-        })
-      );
+
+      const feeds = rows.map(feed => {
+        const feedData = feed.toJSON();
+
+        const formattedComments = (feedData.comments || []).map(comment => ({
+          id: comment.id,
+          content: comment.content,
+          text: comment.content, 
+          feedId: comment.feedId,
+          userId: comment.userId,
+          createdAt: comment.createdAt,
+          updatedAt: comment.updatedAt,
+          user: comment.user,
+          userName: comment.user?.fullName || comment.user?.username || 'Unknown User',
+          userAvatar: comment.user?.avatar || null
+        }));
+        return {
+          id: feedData.id,
+          content: feedData.content,
+          images: feedData.images,
+          textPosition: feedData.textPosition,
+          reportCount: feedData.reportCount,
+          isHidden: feedData.isHidden,
+          createdAt: feedData.createdAt,
+          updatedAt: feedData.updatedAt,
+          postedBy: feedData.user,
+          comments: formattedComments || [],
+          commentCount: feedData.comments ? feedData.comments.length : 0
+        };
+      });
 
       const result = {
-        feeds: feedsWithCount,
+        feeds,
         total: count,
         page,
         totalPages: Math.ceil(count / limit)
       };
 
-      // Cache for 5 minutes
       await redis.setex(cacheKey, 300, JSON.stringify(result));
 
       return { ...result, cached: false };
@@ -108,7 +122,7 @@ class FeedService {
     }
   }
 
-  // ==================== GET SINGLE FEED (with ALL comments) ====================
+  // ==================== GET SINGLE FEED ====================
   async getFeedById(id) {
     try {
       const feed = await Feed.findByPk(id, {
@@ -121,15 +135,14 @@ class FeedService {
           {
             model: Comment,
             as: 'comments',
-            separate: true,
-            order: [['createdAt', 'ASC']], // Oldest first
             include: [
               {
                 model: User,
                 as: 'user',
                 attributes: ['id', 'username', 'avatar']
               }
-            ]
+            ],
+            order: [['createdAt', 'ASC']]
           }
         ]
       });
@@ -137,9 +150,19 @@ class FeedService {
       if (!feed) return null;
 
       const feedData = feed.toJSON();
-      feedData.commentCount = feedData.comments.length;
-
-      return feedData;
+      return {
+        id: feedData.id,
+        content: feedData.content,
+        images: feedData.images,
+        textPosition: feedData.textPosition,
+        reportCount: feedData.reportCount,
+        isHidden: feedData.isHidden,
+        createdAt: feedData.createdAt,
+        updatedAt: feedData.updatedAt,
+        postedBy: feedData.user,
+        comments: feedData.comments || [],
+        commentCount: feedData.comments ? feedData.comments.length : 0
+      };
     } catch (error) {
       await logError(error);
       throw error;

@@ -15,43 +15,27 @@ import { Send, MoreHoriz, Delete, Flag } from '@mui/icons-material';
 import { formatDistanceToNow } from 'date-fns';
 import { v4 as uuidv4 } from 'uuid';
 
-const CommentSection = ({ feedId, comments, currentUser, onAddComment, onDeleteComment }) => {
+const CommentSection = ({ feedId, comments, currentUser, onAddComment }) => {
   const [commentText, setCommentText] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedComment, setSelectedComment] = useState(null);
+  let user = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')) : null
+
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (commentText.trim()) {
       const newComment = {
         id: uuidv4(),
-        userId: currentUser.id,
-        userName: currentUser.name,
-        userAvatar: currentUser.avatar,
+        userId: user?.id,
+        userName: user?.fullName,
         text: commentText.trim(),
         createdAt: new Date().toISOString(),
       };
       onAddComment(feedId, newComment);
       setCommentText('');
     }
-  };
-
-  const handleMenuOpen = (event, comment) => {
-    setAnchorEl(event.currentTarget);
-    setSelectedComment(comment);
-  };
-
-  const handleMenuClose = () => {
-    setAnchorEl(null);
-    setSelectedComment(null);
-  };
-
-  const handleDelete = () => {
-    if (selectedComment) {
-      onDeleteComment(feedId, selectedComment.id);
-    }
-    handleMenuClose();
   };
 
   const visibleComments = showAll ? comments : comments.slice(0, 2);
@@ -96,6 +80,7 @@ const CommentSection = ({ feedId, comments, currentUser, onAddComment, onDeleteC
       {/* Comments List */}
       {visibleComments.map((comment) => (
         <Box key={comment.id} sx={{ display: 'flex', gap: 1, mb: 1.5 }}>
+          {console.log(comment)}
           <Box sx={{ flex: 1 }}>
             <Box
               sx={{
@@ -106,13 +91,13 @@ const CommentSection = ({ feedId, comments, currentUser, onAddComment, onDeleteC
               }}
             >
               <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.8125rem' }}>
-                {comment.userName}
+                {comment?.user?.fullName}
               </Typography>
-              <Typography variant="body2">{comment.text}</Typography>
+              <Typography variant="body2">{comment?.content}</Typography>
             </Box>
             <Box sx={{ display: 'flex', gap: 2, mt: 0.5, ml: 1 }}>
               <Typography variant="caption" sx={{ color: '#65676b' }}>
-                {formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}
+                {formatDistanceToNow(new Date(comment?.createdAt), { addSuffix: true })}
               </Typography>
             </Box>
           </Box>

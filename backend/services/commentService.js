@@ -7,7 +7,6 @@ class CommentService {
 
   // ==================== ADD COMMENT ====================
   async addComment(feedId, userId, content) {
-    // Check if feed exists
     const feed = await Feed.findByPk(feedId);
 
     if (!feed) {
@@ -18,25 +17,22 @@ class CommentService {
       throw new Error('Cannot comment on hidden feed');
     }
 
-    // Create comment
     const comment = await Comment.create({
       feedId,
       userId,
       content
     });
 
-    // Return with user info
     const commentWithUser = await Comment.findByPk(comment.id, {
       include: [
         {
           model: User,
           as: 'user',
-          attributes: ['id', 'username', 'avatar']
+          attributes: ['id', 'username', 'avatar' , "fullName"]
         }
       ]
     });
 
-    // Clear cache since comments are included in feeds
     await this.clearFeedCache();
 
     return commentWithUser;
@@ -52,7 +48,7 @@ class CommentService {
         {
           model: User,
           as: 'user',
-          attributes: ['id', 'username', 'avatar']
+          attributes: ['id', 'username', 'avatar', "fullName"]
         }
       ],
       order: [['createdAt', 'ASC']],

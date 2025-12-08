@@ -87,13 +87,13 @@ const Login = () => {
       });
   
       const data = await response.json();
-      console.log("data", data)
-      localStorage.setItem('token', data?.data?.token);
-      localStorage.setItem('user', JSON.stringify(data?.data?.user));
       if(!response.ok){
         alert(data.message || "Login failed!");
         return
       }
+
+      localStorage.setItem('token', data?.data?.token);
+      localStorage.setItem('user', JSON.stringify(data?.data?.user));
       alert("Logged in succesfully")
       navigate("/feed");
   

@@ -6,7 +6,7 @@ const ImageGrid = ({ images }) => {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  if (!images || images.length === 0) return null;
+  if (!images || images?.length === 0) return null;
 
   const handleImageClick = (index) => {
     setCurrentIndex(index);
@@ -15,12 +15,12 @@ const ImageGrid = ({ images }) => {
 
   const handlePrev = (e) => {
     e.stopPropagation();
-    setCurrentIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1));
+    setCurrentIndex((prev) => (prev === 0 ? images?.length - 1 : prev - 1));
   };
 
   const handleNext = (e) => {
     e.stopPropagation();
-    setCurrentIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
+    setCurrentIndex((prev) => (prev === images?.length - 1 ? 0 : prev + 1));
   };
 
   const renderGrid = () => {
@@ -36,7 +36,7 @@ const ImageGrid = ({ images }) => {
         return (
           <Box sx={{ height: 400, borderRadius: 1, overflow: 'hidden' }}>
             <img
-              src={images[0]}
+              src={`http://localhost:5000/uploads/${images[0]}`}
               alt="Feed"
               style={imageStyle}
               onClick={() => handleImageClick(0)}
@@ -50,7 +50,7 @@ const ImageGrid = ({ images }) => {
             {images.map((img, i) => (
               <Box key={i} sx={{ flex: 1, borderRadius: 1, overflow: 'hidden' }}>
                 <img
-                  src={img}
+                  src={`http://localhost:5000/uploads/${img}`}
                   alt={`Feed ${i + 1}`}
                   style={imageStyle}
                   onClick={() => handleImageClick(i)}
@@ -65,7 +65,7 @@ const ImageGrid = ({ images }) => {
           <Box sx={{ display: 'flex', gap: 0.5, height: 350 }}>
             <Box sx={{ flex: 1.5, borderRadius: 1, overflow: 'hidden' }}>
               <img
-                src={images[0]}
+                src={`http://localhost:5000/uploads/${images[0]}`}
                 alt="Feed 1"
                 style={imageStyle}
                 onClick={() => handleImageClick(0)}
@@ -75,7 +75,7 @@ const ImageGrid = ({ images }) => {
               {images.slice(1).map((img, i) => (
                 <Box key={i} sx={{ flex: 1, borderRadius: 1, overflow: 'hidden' }}>
                   <img
-                    src={img}
+                    src={`http://localhost:5000/uploads/${img}`}
                     alt={`Feed ${i + 2}`}
                     style={imageStyle}
                     onClick={() => handleImageClick(i + 1)}
@@ -99,7 +99,7 @@ const ImageGrid = ({ images }) => {
             {images.map((img, i) => (
               <Box key={i} sx={{ borderRadius: 1, overflow: 'hidden' }}>
                 <img
-                  src={img}
+                  src={`http://localhost:5000/uploads/${img}`}
                   alt={`Feed ${i + 1}`}
                   style={imageStyle}
                   onClick={() => handleImageClick(i)}

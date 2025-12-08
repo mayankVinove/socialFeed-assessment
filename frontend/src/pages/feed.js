@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   Box,
   Container,
@@ -16,61 +16,143 @@ import {
 } from '@mui/material';
 import { Add, PhotoLibrary, VideoCall, EmojiEmotions } from '@mui/icons-material';
 import InfiniteScroll from 'react-infinite-scroll-component';
-import { currentUser, initialFeeds, generateMoreFeeds } from '../utils/dummyData';
+import { currentUser} from '../utils/dummyData';
 import Header from '../components/header';
 import FeedCard from '../components/feedCard';
 import CreateFeedModal from '../components/createFeedModal';
+import { useNavigate } from 'react-router-dom';
 
 const Feed = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
-  // Local State - All feeds stored here
-  const [feeds, setFeeds] = useState(initialFeeds);
+  const [feeds, setFeeds] = useState([]);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
-  // const handleCreateFeed = useCallback((newFeed) => {
-  //   
+  const token = localStorage.getItem('token');
+  const navigate = useNavigate();
 
-  // }, []);
+  useEffect(() => {
+    if (!token) {
+      navigate('/');
+    } else {
+      getFeeds(1);
+    }
+  }, [token]);
+
+  const getFeeds = async (pageNum = 1) => {
+    console.log("Fetching feeds for page:", pageNum);
+
+    try {
+      if (pageNum === 1) {
+        setInitialLoading(true);
+      }
+
+      const response = await fetch(`http://localhost:5000/api/feeds?page=${pageNum}&limit=10`, {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+      });
+
+      const data = await response.json();
+      console.log("API Response:", data);
+
+      if (data?.success) {
+        const newFeeds = data.data || data.feeds || [];
+
+        if (pageNum === 1) {
+          setFeeds(newFeeds);
+        } else {
+          setFeeds((prevFeeds) => [...prevFeeds, ...newFeeds]);
+        }
+        const hasMoreData = newFeeds.length > 0 && (data.hasMore !== false);
+        setHasMore(hasMoreData);
+
+        if (newFeeds.length === 0) {
+          setHasMore(false);
+        }
+      } else {
+        setHasMore(false);
+      }
+    } catch (error) {
+      alert(error?.message || "Something went wrong. Please try again.");
+      setHasMore(false);
+    } finally {
+      setInitialLoading(false);
+    }
+  };
 
   const handleCreateFeed = async (newFeed) => {
+    console.log("newFeed", newFeed);
+    setLoading(true);
 
-    console.log("newFeed", newFeed)
     try {
+      const formData = new FormData();
+      if (newFeed.text) {
+        formData.append('content', newFeed.text);
+      }
+
+      formData.append('textPosition', newFeed.textPosition || 'above');
+
+      if (newFeed.images && newFeed.images.length > 0) {
+        newFeed.images.forEach((image) => {
+          formData.append('images', image);
+        });
+      }
+
       const response = await fetch("http://localhost:5000/api/feeds", {
         method: "POST",
         headers: {
+          "Authorization": `Bearer ${token}`
+        },
+        body: formData
+      });
+
+      const data = await response.json();
+      console.log("data", data);
+
+      if (data?.success) {
+        setFeeds((prevFeeds) => [data.data, ...prevFeeds]);
+        setCreateModalOpen(false);
+        alert("Post created successfully.");
+      } else {
+        alert(data?.message || "Something went wrong. Please try again.");
+      }
+    } catch (error) {
+      console.log(error);
+      alert("Error creating feed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReportAPi = async (id, reason, additionalInfo) => {
+    try {
+      const response = await fetch(`http://localhost:5000/api/feeds/${id}/report`, {
+        method: "POST",
+        headers: {
           "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
         },
         body: JSON.stringify({
-          content: newFeed.text,
-          images: newFeed.images,
-          textPosition: 'above',
-          userId: localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')).id : null,
-          id: localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')).id : null
-
+         reason
         }),
       });
 
       const data = await response.json();
-      setFeeds((prevFeeds) => [newFeed, ...prevFeeds]);
-      alert("Feed created successfully.")
-
+      console.log("data", data);
     }
     catch (error) {
-      console.log(error)
+      console.log(error);
     }
   }
 
-  // Delete feed
-  const handleDeleteFeed = useCallback((feedId) => {
-    setFeeds((prevFeeds) => prevFeeds.filter((feed) => feed.id !== feedId));
-  }, []);
-
-  // Toggle like
   const handleToggleLike = useCallback((feedId) => {
     setFeeds((prevFeeds) =>
       prevFeeds.map((feed) =>
@@ -85,18 +167,19 @@ const Feed = () => {
     );
   }, []);
 
-  // Add comment
   const handleAddComment = useCallback((feedId, newComment) => {
-
-    const response = fetch("http://localhost:5000/api/feeds/1/comments", {
+    const response = fetch(`http://localhost:5000/api/feeds/${feedId}/comments`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
       },
       body: JSON.stringify({
-        comment:'comment'
+        content: newComment?.text
       }),
     });
+
+    console.log("response", response);
 
     setFeeds((prevFeeds) =>
       prevFeeds.map((feed) =>
@@ -105,35 +188,12 @@ const Feed = () => {
           : feed
       )
     );
+  }, [token]);
 
-  }, []);
-
-  // Delete comment
-  const handleDeleteComment = useCallback((feedId, commentId) => {
-    setFeeds((prevFeeds) =>
-      prevFeeds.map((feed) =>
-        feed.id === feedId
-          ? {
-            ...feed,
-            comments: feed.comments.filter((c) => c.id !== commentId),
-          }
-          : feed
-      )
-    );
-  }, []);
-
-  // Load more feeds for infinite scroll
   const loadMoreFeeds = useCallback(() => {
-    setTimeout(() => {
-      if (page >= 5) {
-        setHasMore(false);
-        return;
-      }
-
-      const moreFeeds = generateMoreFeeds(page);
-      setFeeds((prevFeeds) => [...prevFeeds, ...moreFeeds]);
-      setPage((prevPage) => prevPage + 1);
-    }, 1000);
+    const nextPage = page + 1;
+    setPage(nextPage);
+    getFeeds(nextPage);
   }, [page]);
 
   return (
@@ -213,37 +273,50 @@ const Feed = () => {
           </CardContent>
         </Card>
 
-        {/* Feed List with Infinite Scroll */}
-        <InfiniteScroll
-          dataLength={feeds.length}
-          next={loadMoreFeeds}
-          hasMore={hasMore}
-          loader={
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
-              <CircularProgress size={30} />
-            </Box>
-          }
-          endMessage={
-            <Box sx={{ textAlign: 'center', py: 3 }}>
-              <Typography variant="body2" color="text.secondary">
-                You've seen all posts!
-              </Typography>
-            </Box>
-          }
-          style={{ overflow: 'visible' }}
-        >
-          {feeds.map((feed) => (
-            <FeedCard
-              key={feed.id}
-              feed={feed}
-              currentUser={currentUser}
-              onToggleLike={handleToggleLike}
-              onDeleteFeed={handleDeleteFeed}
-              onAddComment={handleAddComment}
-              onDeleteComment={handleDeleteComment}
-            />
-          ))}
-        </InfiniteScroll>
+        {/* Initial Loading State */}
+        {initialLoading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 5 }}>
+            <CircularProgress size={40} />
+          </Box>
+        ) : feeds.length === 0 ? (
+          <Box sx={{ textAlign: 'center', py: 5 }}>
+            <Typography variant="body1" color="text.secondary">
+              No posts yet. Be the first to create one!
+            </Typography>
+          </Box>
+        ) : (
+          /* Feed List with Infinite Scroll */
+          <InfiniteScroll
+            dataLength={feeds.length}
+            next={loadMoreFeeds}
+            hasMore={hasMore}
+            loader={
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
+                <CircularProgress size={30} />
+              </Box>
+            }
+            endMessage={
+              <Box sx={{ textAlign: 'center', py: 3 }}>
+                <Typography variant="body2" color="text.secondary">
+                  You've seen all posts!
+                </Typography>
+              </Box>
+            }
+            style={{ overflow: 'visible' }}
+          >
+            {feeds.map((feed) => (
+              feed?.reportCount < 3 &&
+              <FeedCard
+                key={feed.id || feed._id}
+                feed={feed}
+                currentUser={currentUser}
+                onToggleLike={handleToggleLike}
+                onAddComment={handleAddComment}
+                handleReportAPi={handleReportAPi}
+              />
+            ))}
+          </InfiniteScroll>
+        )}
       </Container>
 
       {/* Floating Action Button for Mobile */}
@@ -265,6 +338,7 @@ const Feed = () => {
         onClose={() => setCreateModalOpen(false)}
         currentUser={currentUser}
         onCreateFeed={handleCreateFeed}
+        loading={loading}
       />
     </Box>
   );

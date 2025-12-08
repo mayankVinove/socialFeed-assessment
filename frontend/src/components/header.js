@@ -26,7 +26,9 @@ const Header = ({ user }) => {
   const navigate = useNavigate();
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
-  const name = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')).fullName : 'N/A';
+  
+  const name = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user'))?.fullName : 'N/A';
+
   
   const handleClick = (event) => {
     setAnchorEl(event.currentTarget);

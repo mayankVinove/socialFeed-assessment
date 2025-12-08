@@ -7,19 +7,15 @@ class ReportService {
 
   // ==================== REPORT FEED ====================
   async reportFeed(feedId, userId, reason) {
-    // Check if feed exists
     const feed = await Feed.findByPk(feedId);
 
     if (!feed) {
       throw new Error('Feed not found');
     }
-
-    // Can't report own post
     if (feed.userId === userId) {
       throw new Error('Cannot report your own post');
     }
 
-    // Check if already reported
     const existing = await Report.findOne({
       where: { feedId, userId }
     });
